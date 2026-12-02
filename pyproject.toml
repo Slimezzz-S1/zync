@@ -1,0 +1,23 @@
+[project]
+name = "zync"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Slimezzz-S1", email = "dixxalet581@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "argparse>=1.4.0",
+    "asyncio>=4.0.0",
+    "dataclasses>=0.8",
+    "numpy>=2.5.5",
+    "pathlib>=1.0.1",
+]
+
+[project.scripts]
+zync = "zync:main"
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"

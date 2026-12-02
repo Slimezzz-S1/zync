@@ -1,0 +1,65 @@
+services:
+  # One-time setup: fills the fake "input drive" with test data and writes the folder list.
+  seed:
+    image: python:3.12-slim
+    volumes:
+      - source:/source
+      - config:/config
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        if [ ! -d /source/Documents ]; then
+          mkdir -p /source/Documents /source/Photos /source/Projects/app/node_modules /source/NotSelected
+          echo "hello" > /source/Documents/notes.txt
+          echo "temp" > /source/Documents/draft.tmp
+          head -c 300000 /dev/urandom > /source/Photos/img_001.jpg
+          echo "print('hi')" > /source/Projects/app/main.py
+          echo "x" > /source/Projects/app/node_modules/lib.js
+          echo "nope" > /source/NotSelected/secret.txt
+        fi
+        echo '{"folders":["Documents","Photos","Projects"],"exclude":["node_modules",".git","*.tmp"]}' > /config/config.json
+
+  backup:
+    image: zync-backup
+    build:
+      # inline Dockerfile (needs Compose v2.17+), so no extra file to create
+      dockerfile_inline: |
+        FROM python:3.12-slim
+        RUN apt-get update \
+            && apt-get install -y --no-install-recommends 7zip \
+            && rm -rf /var/lib/apt/lists/* \
+            && (command -v 7z >/dev/null || ln -s "$$(command -v 7zz)" /usr/local/bin/7z)
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    environment:
+      PYTHONPATH: /app/src
+      PYTHONUNBUFFERED: "1"
+      SOURCE_DIR: /source
+      DEST_DIR: /dest
+      CONFIG: /config/config.json
+    volumes:
+      - ./src:/app/src:ro
+      - source:/source:ro      # fake input drive, read-only
+      - dest:/dest             # fake output drive
+      - config:/config:ro
+    entrypoint: ["python", "-m", "zync"]
+    command: ["-v"]            # default args, replaced when you pass your own
+    # Optional: cap resources to match your real setup
+    # cpus: 16
+    # mem_limit: 8g
+
+volumes:
+  source:
+  dest:
+  config:
+
+# Handy commands:
+#   docker compose build                                              (re)build the image with 7z
+#   docker compose run --rm backup                                    run the backup
+#   docker compose run --rm backup --mirror -v                        with your own flags
+#   docker compose run --rm --entrypoint 7z backup i                  check 7z works
+#   docker compose run --rm --entrypoint sh backup -c "ls -R /dest"   look at the output drive
+#   docker compose down -v                                            wipe everything and start fresh
